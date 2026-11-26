@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Parking • Dual-Camera Command & Guard Console</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- TailwindCSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090D16',
+            surface: '#111827',
+            surfaceBorder: '#1F2937',
+            surfaceHover: '#1A2234',
+            primaryText: '#F9FAFB',
+            mutedText: '#9CA3AF',
+            statusEmerald: '#10B981',
+            statusBlue: '#3B82F6',
+            statusRose: '#EF4444',
+            statusAmber: '#F59E0B',
+            hsrpBlue: '#1D4ED8',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #090D16;
+      color: #F9FAFB;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-numbers {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090D16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1F2937;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374151;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian text-primaryText antialiased">
+
+  <!-- Minimal Top Header (56px) -->
+  <header class="h-14 border-b border-surfaceBorder bg-surface/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-50">
+    <!-- Left: Branding & Status Indicator -->
+    <div class="flex items-center space-x-3.5">
+      <div class="w-8 h-8 rounded-lg bg-surface border border-surfaceBorder flex items-center justify-center text-statusEmerald font-mono font-bold text-sm shadow-sm">
+        SP
+      </div>
+      <div class="flex items-center space-x-2.5">
+        <h1 class="text-sm font-semibold tracking-tight text-primaryText">
+          Dual-Camera Command & Guard Console
+        </h1>
+        <span class="text-surfaceBorder hidden sm:inline">/</span>
+        <div class="hidden sm:flex items-center space-x-1.5 px-2 py-0.5 rounded-full bg-statusEmerald/10 border border-statusEmerald/25 text-statusEmerald text-[11px] font-mono-numbers font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-statusEmerald animate-pulse"></span>
+          <span>DUAL CCTV ACTIVE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Navigation Pills & Live Clock -->
+    <div class="flex items-center space-x-3">
+      <div id="live-clock" class="hidden xl:block text-xs font-mono-numbers text-mutedText px-2 py-1 bg-surface border border-surfaceBorder rounded-md">
+        --:--:-- IST
+      </div>
+
+      <a href="/led_display" target="_blank" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-surfaceHover border border-surfaceBorder text-xs font-medium text-primaryText transition shadow-sm">
+        <i data-lucide="display" class="w-3.5 h-3.5 text-statusEmerald"></i>
+        <span>Gate LED Screen</span>
+        <i data-lucide="external-link" class="w-3 h-3 text-mutedText"></i>
+      </a>
+
+      <a href="/mobile_user" target="_blank" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-surfaceHover border border-surfaceBorder text-xs font-medium text-primaryText transition shadow-sm">
+        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-statusBlue"></i>
+        <span>Mobile App</span>
+        <i data-lucide="external-link" class="w-3 h-3 text-mutedText"></i>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-[1700px] w-full mx-auto p-4 sm:p-6 space-y-6">
+
+    <!-- 5-Card KPI Metrics Strip -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+      <!-- TOTAL CAPACITY -->
+      <div class="bg-surface rounded-xl border border-surfaceBorder p-3.5 relative overflow-hidden flex flex-col justify-between shadow-sm">
+        <div class="absolute top-0 left-0 right-0 h-[2px] bg-slate-600"></div>
+        <div class="flex items-center justify-between text-mutedText text-[11px] font-medium uppercase tracking-wider">
+          <span>Capacity</span>
+          <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div id="kpi-total" class="text-2xl sm:text-3xl font-bold font-mono-numbers text-primaryText">6</div>
+          <span class="text-[11px] text-mutedText font-mono-numbers">Bays</span>
+        </div>
+      </div>
+
+      <!-- AVAILABLE -->
+      <div class="bg-surface rounded-xl border border-surfaceBorder p-3.5 relative overflow-hidden flex flex-col justify-between shadow-sm">
+        <div class="absolute top-0 left-0 right-0 h-[2px] bg-statusEmerald"></div>
+        <div class="flex items-center justify-between text-statusEmerald text-[11px] font-medium uppercase tracking-wider">
+          <span>Available</span>
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-statusEmerald"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div id="kpi-free" class="text-2xl sm:text-3xl font-bold font-mono-numbers text-statusEmerald">--</div>
+          <span id="kpi-next-slot" class="text-[11px] text-mutedText font-mono-numbers">Next: --</span>
+        </div>
+      </div>
+
+      <!-- ASSIGNED / IN TRANSIT -->
+      <div class="bg-surface rounded-xl border border-surfaceBorder p-3.5 relative overflow-hidden flex flex-col justify-between shadow-sm">
+        <div class="absolute top-0 left-0 right-0 h-[2px] bg-statusBlue"></div>
+        <div class="flex items-center justify-between text-statusBlue text-[11px] font-medium uppercase tracking-wider">
+          <span>Assigned</span>
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-statusBlue"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div id="kpi-assigned" class="text-2xl sm:text-3xl font-bold font-mono-numbers text-statusBlue">0</div>
+          <span class="text-[11px] text-mutedText font-mono-numbers">En Route</span>
+        </div>
+      </div>
+
+      <!-- OCCUPIED -->
+      <div class="bg-surface rounded-xl border border-surfaceBorder p-3.5 relative overflow-hidden flex flex-col justify-between shadow-sm">
+        <div class="absolute top-0 left-0 right-0 h-[2px] bg-statusRose"></div>
+        <div class="flex items-center justify-between text-statusRose text-[11px] font-medium uppercase tracking-wider">
+          <span>Occupied</span>
+          <i data-lucide="car" class="w-3.5 h-3.5 text-statusRose"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div id="kpi-occupied" class="text-2xl sm:text-3xl font-bold font-mono-numbers text-statusRose">--</div>
+          <span id="kpi-occupancy-rate" class="text-[11px] text-mutedText font-mono-numbers">--% Load</span>
+        </div>
+      </div>
+
+      <!-- LINE VIOLATIONS -->
+      <div class="bg-surface rounded-xl border border-surfaceBorder p-3.5 relative overflow-hidden flex flex-col justify-between shadow-sm col-span-2 md:col-span-1">
+        <div id="kpi-viol-accent" class="absolute top-0 left-0 right-0 h-[2px] bg-slate-700"></div>
+        <div class="flex items-center justify-between text-statusAmber text-[11px] font-medium uppercase tracking-wider">
+          <span>Violations</span>
+          <i data-lucide="triangle-alert" class="w-3.5 h-3.5 text-statusAmber"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div id="kpi-violations" class="text-2xl sm:text-3xl font-bold font-mono-numbers text-primaryText">0</div>
+          <span id="kpi-viol-status" class="text-[11px] text-mutedText font-mono-numbers">No Hazards</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Gate Assignment Notification Banner -->
+    <div id="assignment-banner" class="hidden bg-statusEmerald/10 border border-statusEmerald/30 rounded-xl px-4 py-3 flex items-center justify-between text-xs animate-fade-in">
+      <div class="flex items-center space-x-3">
+        <div class="w-8 h-8 rounded-lg bg-statusEmerald/20 text-statusEmerald flex items-center justify-center shrink-0">
+          <i data-lucide="check" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <span class="font-bold text-statusEmerald uppercase tracking-wide">Barrier Open • Vehicle Dispatched</span>
+          <p id="assignment-banner-text" class="text-mutedText mt-0.5 font-mono-numbers">Plate dispatched to parking bay. Gate LED screen displaying wayfinding banner.</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2">
+        <span id="assignment-timer" class="px-2 py-1 rounded bg-statusEmerald/20 font-mono-numbers text-statusEmerald text-[11px] font-bold">15s</span>
+      </div>
+    </div>
+
+    <!-- Active Line Violation Alert Banner -->
+    <div id="violation-banner" class="hidden bg-statusAmber/10 border border-statusAmber/30 rounded-xl px-4 py-3 flex items-center justify-between text-xs">
+      <div class="flex items-center space-x-3">
+        <div class="w-8 h-8 rounded-lg bg-statusAmber/20 text-statusAmber flex items-center justify-center shrink-0">
+          <i data-lucide="octagon-alert" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <span class="font-bold text-statusAmber uppercase tracking-wide">Double Parking / Dividing Line Crossed</span>
+          <p id="violation-details" class="text-mutedText mt-0.5 font-mono-numbers">Vehicle straddling dividing line between parking bays.</p>
+        </div>
+      </div>
+      <button onclick="clearSimViolation()" class="px-3 py-1.5 rounded-lg bg-statusAmber/20 hover:bg-statusAmber/30 text-statusAmber border border-statusAmber/40 font-medium text-xs transition">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- DUAL-CAMERA SIDE-BY-SIDE WORKSPACE -->
+    <!-- =================================================================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
+      <!-- =============================================================== -->
+      <!-- LEFT PANEL: CAMERA 1 (ENTRY GATE ANPR) + GUARD CONSOLE -->
+      <!-- =============================================================== -->
+      <div class="space-y-4">
+        <!-- Camera 1 Stream Card -->
+        <div class="bg-surface rounded-xl border border-surfaceBorder overflow-hidden shadow-sm">
+          <!-- Feed Header & Source Switcher -->
+          <div class="px-4 py-3 border-b border-surfaceBorder flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center space-x-2">
+              <span class="w-2 h-2 rounded-full bg-statusRose animate-pulse"></span>
+              <span id="gate-header-label" class="font-semibold text-primaryText uppercase tracking-wider text-[11px]">
+                Camera 1 • Entry Gate ANPR
+              </span>
+            </div>
+
+            <!-- Gate Camera Source Switcher Controls -->
+            <div class="flex items-center bg-obsidian border border-surfaceBorder rounded-lg p-0.5 space-x-0.5 font-mono-numbers text-xs">
+              <button id="gate-btn-demo" onclick="switchGateSource('demo')" class="px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 bg-surface text-primaryText border border-surfaceBorder shadow-sm">
+                <i data-lucide="film" class="w-3 h-3 text-statusEmerald"></i>
+                <span>Demo</span>
+              </button>
+              <button id="gate-btn-webcam" onclick="switchGateSource('webcam')" class="px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 text-mutedText hover:text-primaryText hover:bg-surfaceHover border border-transparent">
+                <i data-lucide="video" class="w-3 h-3"></i>
+                <span>Webcam</span>
+              </button>
+              <button id="gate-btn-upload" onclick="triggerGateUpload()" class="px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 text-mutedText hover:text-primaryText hover:bg-surfaceHover border border-transparent">
+                <i data-lucide="upload-cloud" class="w-3 h-3"></i>
+                <span>Upload</span>
+              </button>
+              <input type="file" id="gate-file-input" accept="video/*,image/*" class="hidden" onchange="handleGateFileUpload(event)" />
+            </div>
+          </div>
+
+          <!-- Video Stream Frame (16:9) -->
+          <div class="relative bg-black aspect-video flex items-center justify-center overflow-hidden">
+            <img 
+              id="gate-stream" 
+              src="/gate_feed" 
+              alt="Camera 1 - Entry Gate ANPR Feed" 
+              class="w-full h-full object-contain"
+              onerror="handleGateStreamError()"
+            />
+          </div>
+
+          <!-- Feed Footer Strip -->
+          <div class="px-4 py-2.5 border-t border-surfaceBorder flex items-center justify-between text-xs text-mutedText font-mono-numbers">
+            <div class="flex items-center space-x-2">
+              <span class="text-[11px]">Latest OCR:</span>
+              <span id="gate-footer-plate" class="text-primaryText font-bold">SCANNING...</span>
+            </div>
+            <div class="flex items-center space-x-2 text-[11px]">
+              <span id="gate-source-badge" class="px-2 py-0.5 rounded bg-obsidian border border-surfaceBorder text-statusEmerald">DEMO VIDEO</span>
+              <span class="px-2 py-0.5 rounded bg-obsidian border border-surfaceBorder text-slate-400">EasyOCR • HSRP</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Guard Console Card: Slot Assignment & Barrier Control -->
+        <div class="bg-surface rounded-xl border border-surfaceBorder p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-surfaceBorder">
+            <div class="flex items-center space-x-2">
+              <div class="w-7 h-7 rounded-lg bg-statusEmerald/15 text-statusEmerald flex items-center justify-center">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-primaryText">Guard Barrier & Slot Dispatch</h2>
+                <p class="text-[11px] text-mutedText">Verify incoming plate and assign parking bay</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-obsidian border border-surfaceBorder text-[10px] font-mono-numbers text-statusEmerald font-semibold">GATE 01</span>
+          </div>
+
+          <!-- Form Row 1: Detected Vehicle Plate & Manual Override -->
+          <div class="space-y-2">
+            <label class="text-[11px] font-medium uppercase tracking-wider text-mutedText flex items-center justify-between">
+              <span>Vehicle Plate (Auto OCR / Manual)</span>
+              <span class="text-[10px] text-statusEmerald font-mono-numbers">Live Synced</span>
+            </label>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <!-- Indian HSRP Plate Preview Component -->
+              <div id="guard-hsrp-preview" class="shrink-0 flex items-center justify-center sm:justify-start">
+                <!-- Injected via JS -->
+              </div>
+
+              <!-- Editable Text Input -->
+              <div class="relative flex-1">
+                <input 
+                  type="text" 
+                  id="guard-plate-input" 
+                  placeholder="e.g. GJ05AB1234" 
+                  class="w-full bg-obsidian border border-surfaceBorder rounded-lg px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider text-primaryText focus:outline-none focus:border-statusEmerald"
+                  oninput="updateHSRPPreviewFromInput()"
+                />
+              </div>
+
+              <!-- Quick action buttons -->
+              <div class="flex items-center space-x-1.5 shrink-0">
+                <button onclick="syncOCRPlate()" class="p-2 bg-surfaceHover hover:bg-surfaceBorder border border-surfaceBorder rounded-lg text-mutedText hover:text-primaryText" title="Sync Live OCR Plate">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-statusEmerald"></i>
+                </button>
+                <button onclick="randomGuardPlate()" class="p-2 bg-surfaceHover hover:bg-surfaceBorder border border-surfaceBorder rounded-lg text-mutedText hover:text-primaryText" title="Random Indian Plate">
+                  <i data-lucide="shuffle" class="w-3.5 h-3.5 text-statusBlue"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Row 2: Slot Allocation Dropdown & Barrier Dispatch -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="text-[11px] font-medium uppercase tracking-wider text-mutedText block mb-1">
+                Assign To Parking Bay
+              </label>
+              <select 
+                id="guard-slot-select" 
+                class="w-full bg-obsidian border border-surfaceBorder rounded-lg px-3 py-2.5 text-xs font-mono-numbers text-primaryText focus:outline-none focus:border-statusEmerald"
+              >
+                <option value="">Loading available slots...</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col justify-end">
+              <button 
+                onclick="assignSlotAndOpenGate()" 
+                id="btn-assign-gate"
+                class="w-full py-2.5 px-4 rounded-lg bg-statusEmerald hover:bg-emerald-400 text-obsidian font-bold text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center space-x-2"
+              >
+                <i data-lucide="key" class="w-4 h-4"></i>
+                <span>Assign Slot & Open Gate</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-mutedText flex items-center justify-between border-t border-surfaceBorder pt-2.5">
+            <span class="flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-statusEmerald"></span>
+              Auto-selects nearest empty bay
+            </span>
+            <span class="font-mono-numbers">Gate Barrier: <strong class="text-statusEmerald">READY</strong></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- RIGHT PANEL: CAMERA 2 (OVERHEAD LOT CCTV) + LIVE SLOT REGISTRY -->
+      <!-- =============================================================== -->
+      <div class="space-y-4">
+        <!-- Camera 2 Stream Card -->
+        <div class="bg-surface rounded-xl border border-surfaceBorder overflow-hidden shadow-sm">
+          <!-- Feed Header & Source Switcher -->
+          <div class="px-4 py-3 border-b border-surfaceBorder flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center space-x-2">
+              <span class="w-2 h-2 rounded-full bg-statusEmerald animate-pulse"></span>
+              <span id="lot-header-label" class="font-semibold text-primaryText uppercase tracking-wider text-[11px]">
+                Camera 2 • Overhead Parking Lot
+              </span>
+            </div>
+
+            <!-- Lot Camera Source Switcher Controls -->
+            <div class="flex items-center bg-obsidian border border-surfaceBorder rounded-lg p-0.5 space-x-0.5 font-mono-numbers text-xs">
+              <button id="lot-btn-demo" onclick="switchLotSource('demo')" class="px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 bg-surface text-primaryText border border-surfaceBorder shadow-sm">
+                <i data-lucide="film" class="w-3 h-3 text-statusEmerald"></i>
+                <span>Demo</span>
+              </button>
+              <button id="lot-btn-webcam" onclick="switchLotSource('webcam')" class="px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 text-mutedText hover:text-primaryText hover:bg-surfaceHover border border-transparent">
+                <i data-lucide="video" class="w-3 h-3"></i>
+                <span>Webcam</span>
+              </button>
+              <button id="lot-btn-upload" onclick="triggerLotUpload()" class="px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 text-mutedText hover:text-primaryText hover:bg-surfaceHover border border-transparent">
+                <i data-lucide="upload-cloud" class="w-3 h-3"></i>
+                <span>Upload</span>
+              </button>
+              <input type="file" id="lot-file-input" accept="video/*,image/*" class="hidden" onchange="handleLotFileUpload(event)" />
+            </div>
+          </div>
+
+          <!-- Video Stream Frame (16:9) -->
+          <div class="relative bg-black aspect-video flex items-center justify-center overflow-hidden">
+            <img 
+              id="lot-stream" 
+              src="/lot_feed" 
+              alt="Camera 2 - Overhead Lot CCTV Feed" 
+              class="w-full h-full object-contain"
+              onerror="handleLotStreamError()"
+            />
+          </div>
+
+          <!-- Feed Legend Strip -->
+          <div class="px-4 py-2.5 border-t border-surfaceBorder flex flex-wrap items-center justify-between gap-2 text-xs font-mono-numbers">
+            <div class="flex items-center space-x-3 text-[10px] text-mutedText">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-statusEmerald"></span> Empty</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-statusBlue"></span> Assigned</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-statusRose"></span> Occupied</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-statusAmber"></span> Violation</span>
+            </div>
+            <div class="flex items-center space-x-2 text-[11px]">
+              <span id="lot-source-badge" class="px-2 py-0.5 rounded bg-obsidian border border-surfaceBorder text-statusEmerald">DEMO CCTV</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Slot Registry & Settlements Card -->
+        <div class="bg-surface rounded-xl border border-surfaceBorder p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-surfaceBorder">
+            <div class="flex items-center space-x-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-primaryText">Live Parking Bay Registry</h2>
+              <span class="px-2 py-0.5 rounded bg-surfaceBorder text-[10px] font-mono-numbers text-mutedText">6 BAYS</span>
+            </div>
+            <div class="flex items-center space-x-2 text-[11px] font-mono-numbers text-mutedText">
+              <span>Active: <strong id="strip-active-rev" class="text-primaryText">₹0</strong></span>
+              <span>•</span>
+              <span>Collected: <strong id="strip-collected-rev" class="text-statusEmerald">₹0</strong></span>
+            </div>
+          </div>
+
+          <!-- Slots List Container -->
+          <div id="slots-registry-list" class="divide-y divide-surfaceBorder">
+            <div class="py-4 text-center text-xs text-mutedText font-mono-numbers">
+              Connecting to parking telemetry...
+            </div>
+          </div>
+
+          <!-- Simulation / Quick Tools Strip -->
+          <div class="pt-3 border-t border-surfaceBorder flex items-center justify-between text-xs text-mutedText">
+            <div class="flex items-center space-x-2">
+              <span class="text-[11px]">Simulation:</span>
+              <button onclick="triggerSimViolation()" class="px-2 py-1 rounded bg-surfaceHover hover:bg-surfaceBorder border border-surfaceBorder text-[11px] font-mono-numbers hover:text-primaryText transition flex items-center gap-1">
+                <i data-lucide="zap" class="w-3 h-3 text-statusAmber"></i>
+                <span>Simulate Double Park</span>
+              </button>
+              <button onclick="clearSimViolation()" class="px-2 py-1 rounded bg-surfaceHover hover:bg-surfaceBorder border border-surfaceBorder text-[11px] font-mono-numbers hover:text-primaryText transition">
+                Reset
+              </button>
+            </div>
+            <span class="text-[10px] font-mono-numbers">Poll: 2.0s</span>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Checkout Tax Invoice Modal -->
+  <div id="checkout-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-surface border border-surfaceBorder rounded-2xl max-w-sm w-full p-6 text-primaryText space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-surfaceBorder pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-6 h-6 rounded-md bg-statusEmerald/15 text-statusEmerald flex items-center justify-center text-xs">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+          </div>
+          <h3 class="text-sm font-semibold text-primaryText">Payment Confirmed</h3>
+        </div>
+        <button onclick="closeModal()" class="text-mutedText hover:text-primaryText text-xs">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="bg-obsidian border border-surfaceBorder rounded-xl p-4 space-y-2.5 text-xs font-mono-numbers">
+        <div class="flex justify-between text-mutedText">
+          <span>Transaction ID</span>
+          <span id="modal-txn" class="text-primaryText font-mono">--</span>
+        </div>
+        <div class="flex justify-between items-center text-mutedText">
+          <span>Vehicle Plate</span>
+          <div id="modal-hsrp-container"></div>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Parking Bay</span>
+          <span id="modal-slot" class="text-primaryText">--</span>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Duration</span>
+          <span id="modal-duration" class="text-primaryText">--</span>
+        </div>
+        <div class="border-t border-surfaceBorder pt-2 flex justify-between text-sm font-bold">
+          <span class="text-mutedText">Settled Amount</span>
+          <span id="modal-amount" class="text-statusEmerald font-mono-numbers">₹0.00</span>
+        </div>
+      </div>
+
+      <button onclick="closeModal()" class="w-full bg-primaryText hover:bg-slate-200 text-obsidian text-xs font-semibold py-2.5 rounded-xl transition">
+        Done
+      </button>
+    </div>
+  </div>
+
+  <!-- JavaScript Telemetry & Data Binding -->
+  <script>
+    // Authentic Indian HSRP Badge Generator
+    function renderHSRPBadge(plate) {
+      if (!plate) return '';
+      const clean = plate.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      let formatted = clean;
+      if (clean.length === 10) {
+        formatted = `${clean.slice(0, 2)} ${clean.slice(2, 4)} ${clean.slice(4, 6)} ${clean.slice(6)}`;
+      } else if (clean.length === 9) {
+        formatted = `${clean.slice(0, 2)} ${clean.slice(2, 4)} ${clean.slice(4, 5)} ${clean.slice(5)}`;
+      }
+
+      return `
+        <div class="inline-flex items-center bg-white text-[#090D16] border-[1.5px] border-[#090D16] rounded-md shadow-sm overflow-hidden select-none tracking-wider">
+          <div class="bg-[#1D4ED8] text-white px-1 py-0.5 flex flex-col items-center justify-center text-[7px] font-black leading-none min-w-[15px]">
+            <span class="text-[5px] opacity-75">●</span>
+            <span>IND</span>
+          </div>
+          <span class="px-2 py-0.5 text-[11px] font-mono font-extrabold tracking-widest tabular-nums uppercase text-[#090D16]">
+            ${formatted}
+          </span>
+        </div>
+      `;
+    }
+
+    // Live Clock
+    function updateClock() {
+      const d = new Date();
+      const timeStr = d.toLocaleTimeString('en-IN', { hour12: false });
+      document.getElementById('live-clock').innerText = `${timeStr} IST`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Stream reconnect handlers
+    function handleGateStreamError() {
+      console.warn("Gate stream reconnecting...");
+      setTimeout(() => {
+        document.getElementById('gate-stream').src = `/gate_feed?t=${Date.now()}`;
+      }, 1500);
+    }
+
+    function handleLotStreamError() {
+      console.warn("Lot stream reconnecting...");
+      setTimeout(() => {
+        document.getElementById('lot-stream').src = `/lot_feed?t=${Date.now()}`;
+      }, 1500);
+    }
+
+    // =========================================================
+    // CAMERA SOURCE SWITCHING
+    // =========================================================
+    async function switchGateSource(sourceType) {
+      try {
+        const res = await fetch('/api/set_gate_source', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({source_type: sourceType, device_index: 0})
+        });
+        const data = await res.json();
+        updateGateSourceUI(sourceType);
+        document.getElementById('gate-stream').src = `/gate_feed?t=${Date.now()}`;
+      } catch (e) {
+        console.error("Gate source switch error:", e);
+      }
+    }
+
+    function triggerGateUpload() {
+      document.getElementById('gate-file-input').click();
+    }
+
+    async function handleGateFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('gate_video_file', file);
+
+      try {
+        const res = await fetch('/api/set_gate_source', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        updateGateSourceUI('upload', file.name);
+        document.getElementById('gate-stream').src = `/gate_feed?t=${Date.now()}`;
+      } catch (e) {
+        console.error("Gate video upload error:", e);
+      }
+    }
+
+    function updateGateSourceUI(sourceType, extraName = '') {
+      const btnDemo = document.getElementById('gate-btn-demo');
+      const btnWebcam = document.getElementById('gate-btn-webcam');
+      const btnUpload = document.getElementById('gate-btn-upload');
+
+      const activeCls = "px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 bg-surface text-primaryText border border-surfaceBorder shadow-sm";
+      const idleCls = "px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 text-mutedText hover:text-primaryText hover:bg-surfaceHover border border-transparent";
+
+      btnDemo.className = (sourceType === 'demo') ? activeCls : idleCls;
+      btnWebcam.className = (sourceType === 'webcam') ? activeCls : idleCls;
+      btnUpload.className = (sourceType === 'upload') ? activeCls : idleCls;
+
+      const label = (sourceType === 'demo') ? 'DEMO' : (sourceType === 'webcam' ? 'WEBCAM' : 'UPLOAD');
+      document.getElementById('gate-source-badge').innerText = `${label} VIDEO`;
+      document.getElementById('gate-header-label').innerText = `Camera 1 • Entry Gate ANPR (${label})`;
+    }
+
+    async function switchLotSource(sourceType) {
+      try {
+        const res = await fetch('/api/set_lot_source', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({source_type: sourceType, device_index: 0})
+        });
+        const data = await res.json();
+        updateLotSourceUI(sourceType);
+        document.getElementById('lot-stream').src = `/lot_feed?t=${Date.now()}`;
+      } catch (e) {
+        console.error("Lot source switch error:", e);
+      }
+    }
+
+    function triggerLotUpload() {
+      document.getElementById('lot-file-input').click();
+    }
+
+    async function handleLotFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('video_file', file);
+
+      try {
+        const res = await fetch('/api/set_lot_source', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        updateLotSourceUI('upload', file.name);
+        document.getElementById('lot-stream').src = `/lot_feed?t=${Date.now()}`;
+      } catch (e) {
+        console.error("Lot video upload error:", e);
+      }
+    }
+
+    function updateLotSourceUI(sourceType, extraName = '') {
+      const btnDemo = document.getElementById('lot-btn-demo');
+      const btnWebcam = document.getElementById('lot-btn-webcam');
+      const btnUpload = document.getElementById('lot-btn-upload');
+
+      const activeCls = "px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 bg-surface text-primaryText border border-surfaceBorder shadow-sm";
+      const idleCls = "px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 text-mutedText hover:text-primaryText hover:bg-surfaceHover border border-transparent";
+
+      btnDemo.className = (sourceType === 'demo') ? activeCls : idleCls;
+      btnWebcam.className = (sourceType === 'webcam') ? activeCls : idleCls;
+      btnUpload.className = (sourceType === 'upload') ? activeCls : idleCls;
+
+      const label = (sourceType === 'demo') ? 'DEMO CCTV' : (sourceType === 'webcam' ? 'WEBCAM' : 'UPLOAD');
+      document.getElementById('lot-source-badge').innerText = label;
+      document.getElementById('lot-header-label').innerText = `Camera 2 • Overhead Parking Lot (${label})`;
+    }
+
+    // =========================================================
+    // GUARD CONSOLE & SLOT ASSIGNMENT
+    // =========================================================
+    let currentLiveOCRPlate = "GJ05AB1234";
+    const sampleIndianPlates = ["GJ05AB1234", "MH12AB1234", "DL03CQ5678", "KA05MJ9012", "KL25H5672", "TS09EF3456", "HR26DK7890"];
+
+    function updateHSRPPreviewFromInput() {
+      const val = document.getElementById('guard-plate-input').value.trim() || 'NO PLATE';
+      document.getElementById('guard-hsrp-preview').innerHTML = renderHSRPBadge(val);
+    }
+
+    function syncOCRPlate() {
+      document.getElementById('guard-plate-input').value = currentLiveOCRPlate;
+      updateHSRPPreviewFromInput();
+    }
+
+    function randomGuardPlate() {
+      const p = sampleIndianPlates[Math.floor(Math.random() * sampleIndianPlates.length)];
+      document.getElementById('guard-plate-input').value = p;
+      updateHSRPPreviewFromInput();
+    }
+
+    async function assignSlotAndOpenGate() {
+      const plate = document.getElementById('guard-plate-input').value.trim();
+      const slotSelect = document.getElementById('guard-slot-select');
+      const slotId = slotSelect.value;
+
+      if (!plate) {
+        alert("Please enter or scan a vehicle license plate.");
+        return;
+      }
+      if (!slotId) {
+        alert("No parking bay selected or lot is completely full.");
+        return;
+      }
+
+      const btn = document.getElementById('btn-assign-gate');
+      btn.disabled = true;
+      btn.innerText = "Dispatching...";
+
+      try {
+        const res = await fetch('/api/assign_slot', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({slot_id: slotId, plate_number: plate})
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          // Trigger barrier visual feedback banner
+          showBarrierOpenBanner(data.plate_number, data.slot_name);
+          fetchTelemetry();
+        } else {
+          alert(data.message || "Failed to assign slot.");
+        }
+      } catch (e) {
+        console.error("Slot assignment error:", e);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="key" class="w-4 h-4 mr-1.5"></i> Assign Slot & Open Gate`;
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    let barrierBannerTimer = null;
+    function showBarrierOpenBanner(plate, slotName) {
+      const banner = document.getElementById('assignment-banner');
+      const bannerText = document.getElementById('assignment-banner-text');
+      const timerSpan = document.getElementById('assignment-timer');
+
+      banner.classList.remove('hidden');
+      bannerText.innerText = `Vehicle [${plate}] dispatched to [${slotName}]. Barrier OPENED. Wayfinding LED Screen updated.`;
+
+      let sec = 15;
+      timerSpan.innerText = `${sec}s remaining`;
+
+      if (barrierBannerTimer) clearInterval(barrierBannerTimer);
+      barrierBannerTimer = setInterval(() => {
+        sec -= 1;
+        if (sec <= 0) {
+          clearInterval(barrierBannerTimer);
+          banner.classList.add('hidden');
+        } else {
+          timerSpan.innerText = `${sec}s remaining`;
+        }
+      }, 1000);
+    }
+
+    // =========================================================
+    // TELEMETRY POLLING (EVERY 2 SECONDS)
+    // =========================================================
+    async function fetchTelemetry() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        renderAdminDashboard(data);
+      } catch (err) {
+        console.error("Telemetry fetch error:", err);
+      }
+    }
+
+    function renderAdminDashboard(data) {
+      const summary = data.summary || {};
+      const slots = data.slots || [];
+      const violations = data.violations || [];
+      const gate = data.gate_telemetry || {};
+      const lastAssign = data.last_gate_assignment;
+
+      // Update Live Gate ANPR Reading
+      if (gate.plate) {
+        currentLiveOCRPlate = gate.plate;
+        document.getElementById('gate-footer-plate').innerText = `${gate.plate} (${(gate.confidence * 100).toFixed(0)}%)`;
+        // Pre-fill input if empty
+        const input = document.getElementById('guard-plate-input');
+        if (!input.value) {
+          input.value = gate.plate;
+          updateHSRPPreviewFromInput();
+        }
+      }
+
+      // Update KPI figures
+      document.getElementById('kpi-total').innerText = summary.total_slots || 6;
+      document.getElementById('kpi-free').innerText = summary.free_slots ?? '--';
+      document.getElementById('kpi-assigned').innerText = summary.assigned_slots ?? 0;
+      document.getElementById('kpi-occupied').innerText = summary.occupied_slots ?? '--';
+      document.getElementById('kpi-violations').innerText = summary.violation_slots ?? 0;
+      document.getElementById('kpi-next-slot').innerText = `Next: ${summary.next_recommended_slot || 'None'}`;
+      document.getElementById('kpi-occupancy-rate').innerText = `${summary.occupancy_percentage || 0}% Load`;
+
+      document.getElementById('strip-active-rev').innerText = `₹${(summary.active_revenue || 0).toFixed(0)}`;
+      document.getElementById('strip-collected-rev').innerText = `₹${(summary.total_revenue_collected || 0).toFixed(0)}`;
+
+      // Line Violation banner & KPI Accent
+      const banner = document.getElementById('violation-banner');
+      const violAccent = document.getElementById('kpi-viol-accent');
+      const violStatus = document.getElementById('kpi-viol-status');
+
+      if ((summary.violation_slots || 0) > 0 || violations.length > 0) {
+        banner.classList.remove('hidden');
+        violAccent.className = "absolute top-0 left-0 right-0 h-[2px] bg-statusAmber animate-pulse";
+        violStatus.innerText = "ATTENTION REQUIRED";
+        violStatus.className = "text-[11px] text-statusAmber font-mono-numbers font-semibold";
+        const vText = violations.map(v => `${v.slot_id.toUpperCase()}: ${v.note}`).join(' • ');
+        document.getElementById('violation-details').innerText = vText || "Vehicle double-parked across dividing lines.";
+      } else {
+        banner.classList.add('hidden');
+        violAccent.className = "absolute top-0 left-0 right-0 h-[2px] bg-slate-700";
+        violStatus.innerText = "No Hazards";
+        violStatus.className = "text-[11px] text-mutedText font-mono-numbers";
+      }
+
+      // Update Guard Slot Dropdown with empty slots
+      const slotSelect = document.getElementById('guard-slot-select');
+      const currentSelected = slotSelect.value;
+      const emptySlots = slots.filter(s => s.status === 'EMPTY');
+
+      if (emptySlots.length > 0) {
+        slotSelect.innerHTML = emptySlots.map(s => `
+          <option value="${s.slot_id}" ${s.slot_id === currentSelected || (!currentSelected && s.slot_id === summary.next_recommended_slot_id) ? 'selected' : ''}>
+            ${s.slot_name} (Available)
+          </option>
+        `).join('');
+      } else {
+        slotSelect.innerHTML = `<option value="">⚠️ Lot Full - No Bays Empty</option>`;
+      }
+
+      // Render 6 Bays in Live Registry
+      const registryList = document.getElementById('slots-registry-list');
+      registryList.innerHTML = slots.map(s => {
+        let statusPill = '';
+        let plateDisplay = '';
+        let actionBtn = '';
+
+        if (s.status === 'EMPTY') {
+          statusPill = `
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-statusEmerald/10 text-statusEmerald text-[11px] font-mono-numbers font-semibold border border-statusEmerald/25">
+              OPEN
+            </span>
+          `;
+          plateDisplay = `<span class="text-xs text-mutedText font-mono-numbers">Vacant</span>`;
+          actionBtn = `
+            <button onclick="selectSlotForGuard('${s.slot_id}')" class="px-2.5 py-1 rounded-md bg-surfaceHover hover:bg-surfaceBorder border border-surfaceBorder text-mutedText hover:text-primaryText text-[11px] font-mono-numbers transition">
+              Select
+            </button>
+          `;
+        } else if (s.status === 'ASSIGNED') {
+          statusPill = `
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-statusBlue/15 text-statusBlue text-[11px] font-mono-numbers font-semibold border border-statusBlue/30 animate-pulse">
+              ASSIGNED (EN ROUTE)
+            </span>
+          `;
+          plateDisplay = renderHSRPBadge(s.plate_number);
+          actionBtn = `
+            <button onclick="checkoutSlot('${s.slot_id}')" class="px-2.5 py-1 rounded-md bg-surfaceHover hover:bg-surfaceBorder border border-surfaceBorder text-statusBlue text-[11px] font-semibold transition">
+              Cancel
+            </button>
+          `;
+        } else if (s.status === 'OCCUPIED') {
+          statusPill = `
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-statusRose/10 text-statusRose text-[11px] font-mono-numbers font-semibold border border-statusRose/25">
+              PARKED
+            </span>
+          `;
+          plateDisplay = renderHSRPBadge(s.plate_number);
+          actionBtn = `
+            <button onclick="checkoutSlot('${s.slot_id}')" class="px-2.5 py-1 rounded-md bg-primaryText hover:bg-slate-200 text-obsidian text-[11px] font-semibold transition">
+              Release
+            </button>
+          `;
+        } else if (s.status === 'VIOLATION') {
+          statusPill = `
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-statusAmber/15 text-statusAmber text-[11px] font-mono-numbers font-semibold border border-statusAmber/30 animate-pulse">
+              LINE VIOLATION
+            </span>
+          `;
+          plateDisplay = renderHSRPBadge(s.plate_number || 'VIOLATION');
+          actionBtn = `
+            <button onclick="resetSlot('${s.slot_id}')" class="px-2.5 py-1 rounded-md bg-statusAmber/20 hover:bg-statusAmber/30 text-statusAmber border border-statusAmber/40 text-[11px] font-mono-numbers transition">
+              Resolve
+            </button>
+          `;
+        }
+
+        return `
+          <div class="py-3 flex items-center justify-between hover:bg-surfaceHover/40 px-2 rounded-lg transition">
+            <div class="flex items-center space-x-3">
+              <div class="w-12 text-xs font-mono-numbers font-bold text-mutedText">
+                ${s.slot_id.replace('slot', 'S-0')}
+              </div>
+              <div class="flex flex-col space-y-1">
+                <div>${plateDisplay}</div>
+                <div class="text-[11px] font-mono-numbers text-mutedText flex items-center gap-2">
+                  <span>${s.duration_formatted !== '--' ? s.duration_formatted : 'Idle'}</span>
+                  ${s.current_fee > 0 ? `<span class="text-primaryText font-semibold">₹${s.current_fee.toFixed(0)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+              ${statusPill}
+              ${actionBtn}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    function selectSlotForGuard(slotId) {
+      document.getElementById('guard-slot-select').value = slotId;
+    }
+
+    // Modal & Checkout Handlers
+    async function checkoutSlot(slotId) {
+      try {
+        const res = await fetch('/api/checkout', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({slot_id_or_plate: slotId, payment_method: 'UPI'})
+        });
+        const data = await res.json();
+        if (data.success && data.receipt) {
+          openModal(data.receipt);
+          fetchTelemetry();
+        } else {
+          alert(data.message || "Failed to release slot.");
+        }
+      } catch (e) {
+        console.error("Checkout error:", e);
+      }
+    }
+
+    async function resetSlot(slotId) {
+      try {
+        await fetch(`/api/reset_slot/${slotId}`, {method: 'POST'});
+        fetchTelemetry();
+      } catch (e) {}
+    }
+
+    function openModal(receipt) {
+      document.getElementById('modal-txn').innerText = receipt.transaction_id || '--';
+      document.getElementById('modal-slot').innerText = receipt.slot_id.toUpperCase();
+      document.getElementById('modal-duration').innerText = receipt.duration;
+      document.getElementById('modal-amount').innerText = `₹${receipt.amount_paid.toFixed(2)}`;
+      document.getElementById('modal-hsrp-container').innerHTML = renderHSRPBadge(receipt.plate_number);
+      document.getElementById('checkout-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('checkout-modal').classList.add('hidden');
+      fetchTelemetry();
+    }
+
+    // Simulation helpers
+    async function triggerSimViolation() {
+      await fetch('/api/simulate_violation', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'trigger'})
+      });
+      fetchTelemetry();
+    }
+
+    async function clearSimViolation() {
+      await fetch('/api/simulate_violation', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'clear'})
+      });
+      fetchTelemetry();
+    }
+
+    // Initial setup
+    updateHSRPPreviewFromInput();
+    fetchTelemetry();
+    setInterval(fetchTelemetry, 2000);
+  </script>
+</body>
+</html>

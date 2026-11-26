@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-black">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Parking • Entrance Gate LED Matrix</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- TailwindCSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ledBlack: '#000000',
+            ledSurface: '#080C14',
+            ledBorder: '#1A2234',
+            ledEmerald: '#10B981',
+            ledRose: '#EF4444',
+            ledAmber: '#F59E0B',
+            ledCyan: '#38BDF8',
+            statusEmerald: '#10B981',
+            statusRose: '#EF4444',
+            statusAmber: '#F59E0B',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #000000;
+      color: #F9FAFB;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .font-mono-numbers {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Subtle LED Sub-pixel Grid Texture */
+    .led-matrix-grid {
+      background-image: radial-gradient(#1E293B 1px, transparent 1px);
+      background-size: 5px 5px;
+    }
+    /* Physical Digital LED Glows */
+    .glow-led-emerald {
+      color: #10B981;
+      text-shadow: 0 0 16px rgba(16, 185, 129, 0.55), 0 0 32px rgba(16, 185, 129, 0.25);
+    }
+    .glow-led-rose {
+      color: #EF4444;
+      text-shadow: 0 0 16px rgba(239, 68, 68, 0.55), 0 0 32px rgba(239, 68, 68, 0.25);
+    }
+    .glow-led-amber {
+      color: #F59E0B;
+      text-shadow: 0 0 16px rgba(245, 158, 11, 0.55), 0 0 32px rgba(245, 158, 11, 0.25);
+    }
+    .glow-led-cyan {
+      color: #38BDF8;
+      text-shadow: 0 0 16px rgba(56, 189, 248, 0.55), 0 0 32px rgba(56, 189, 248, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen w-screen overflow-x-hidden lg:overflow-hidden flex flex-col justify-between p-4 sm:p-6 md:p-8 select-none bg-ledBlack text-white">
+
+  <!-- Top Bar: Facility Name + Digital Clock (h-14) -->
+  <header class="border-b border-ledBorder pb-3 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="w-9 h-9 rounded-lg bg-ledSurface border border-ledBorder flex items-center justify-center text-statusEmerald font-mono font-bold text-sm shadow-sm">
+        P1
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+          CENTRAL SMART PARKING
+          <span class="text-[10px] px-2 py-0.5 rounded bg-ledSurface border border-ledBorder font-mono-numbers text-slate-400 font-normal">GATE 01</span>
+        </h1>
+        <p class="text-[11px] text-slate-500 font-mono-numbers uppercase tracking-wider">Automated Guidance & Guidance Telemetry</p>
+      </div>
+    </div>
+
+    <!-- Live Ticking Digital Clock -->
+    <div class="flex items-center space-x-4 text-right">
+      <div>
+        <div id="gate-time" class="text-xl sm:text-2xl font-extrabold font-mono-numbers glow-led-cyan">
+          --:--:--
+        </div>
+        <div class="text-[9px] text-slate-500 font-mono-numbers uppercase tracking-widest">REAL-TIME TELEMETRY</div>
+      </div>
+      <div class="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-ledSurface border border-ledBorder">
+        <span class="w-2 h-2 rounded-full bg-statusEmerald animate-pulse"></span>
+        <span class="text-xs font-mono-numbers text-statusEmerald font-semibold uppercase">BARRIER OPEN</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Center Hero Split: Massive High-Contrast Glowing Counters -->
+  <main class="flex-1 my-4 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+
+    <!-- Primary Hero: Available Spaces (8 cols on md) -->
+    <div class="md:col-span-8 bg-ledSurface border border-ledBorder rounded-2xl p-6 sm:p-8 md:p-10 flex flex-col justify-between led-matrix-grid shadow-2xl relative">
+      <div class="flex items-center justify-between border-b border-ledBorder/80 pb-3">
+        <span class="text-xs sm:text-sm font-bold uppercase tracking-widest text-slate-400">
+          SPACES AVAILABLE NOW
+        </span>
+        <span id="occupancy-pct-badge" class="px-3 py-1 rounded bg-black/60 border border-ledBorder text-xs font-mono-numbers text-slate-300">
+          FACILITY LOAD: --%
+        </span>
+      </div>
+
+      <!-- Giant Monospace Digital Digits -->
+      <div class="py-4 sm:py-8 text-center flex flex-col items-center justify-center">
+        <div id="available-count" class="text-7xl sm:text-8xl md:text-9xl lg:text-[10rem] font-black font-mono-numbers glow-led-emerald leading-none transition-all tracking-tight">
+          --
+        </div>
+        <div class="text-xs sm:text-sm uppercase tracking-[0.25em] text-slate-500 font-mono-numbers font-semibold mt-3">
+          OUT OF <span id="total-count" class="text-white">6</span> CAPACITY BAYS
+        </div>
+      </div>
+
+      <!-- Facility Status Line -->
+      <div id="led-status-bar" class="p-3.5 rounded-xl bg-statusEmerald/10 border border-statusEmerald/30 flex items-center justify-between text-xs sm:text-sm font-semibold">
+        <span id="led-status-text" class="glow-led-emerald uppercase font-mono-numbers">
+          VACANCY AVAILABLE • ENTER IN LANE 01
+        </span>
+        <span class="text-slate-400 font-mono-numbers text-xs">BASE FARE: ₹20</span>
+      </div>
+    </div>
+
+    <!-- Secondary Hero: Facility Breakdown & Quick Bay Grid (4 cols on md) -->
+    <div class="md:col-span-4 flex flex-col gap-4 justify-between">
+      
+      <!-- Occupied Count Card -->
+      <div class="bg-ledSurface border border-ledBorder rounded-2xl p-5 flex flex-col justify-between led-matrix-grid shadow-xl flex-1">
+        <div class="flex items-center justify-between border-b border-ledBorder/80 pb-2.5 text-xs font-bold uppercase tracking-wider text-slate-400">
+          <span>Active Occupancy</span>
+          <i data-lucide="car" class="w-4 h-4 text-statusRose"></i>
+        </div>
+
+        <div class="text-center py-3">
+          <div id="occupied-count" class="text-5xl sm:text-6xl font-black font-mono-numbers glow-led-rose leading-none">
+            --
+          </div>
+          <div class="text-[11px] text-slate-500 font-mono-numbers uppercase mt-1.5">Bays Currently Parked</div>
+        </div>
+
+        <div class="text-[11px] text-slate-400 font-mono-numbers bg-black/50 p-2.5 rounded-lg border border-ledBorder flex justify-between">
+          <span>Violations Logged:</span>
+          <span id="violation-count-badge" class="font-bold text-slate-300">0</span>
+        </div>
+      </div>
+
+      <!-- Bay Status Matrix -->
+      <div class="bg-ledSurface border border-ledBorder rounded-2xl p-4 shadow-xl">
+        <div class="text-xs uppercase font-bold tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
+          <span>BAY MATRIX</span>
+          <span class="text-[10px] text-slate-500 font-mono-numbers">BAYS 1-6</span>
+        </div>
+        <div id="bay-matrix" class="grid grid-cols-3 gap-2 text-center font-mono-numbers text-xs">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Bottom Wayfinding Directional Banner (h-18) -->
+  <footer id="wayfinding-strip" class="border border-ledBorder bg-ledSurface rounded-2xl p-4 sm:p-4.5 flex items-center justify-between shadow-2xl transition-all">
+    <div class="flex items-center space-x-3.5">
+      <div id="wayfinding-icon-box" class="w-10 h-10 rounded-xl bg-statusEmerald/15 text-statusEmerald border border-statusEmerald/30 flex items-center justify-center text-lg shrink-0">
+        <i data-lucide="navigation" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-mono-numbers font-medium">DIRECTIONAL WAYFINDING</div>
+        <div id="wayfinding-text" class="text-base sm:text-xl font-bold font-mono-numbers tracking-wide text-white flex items-center gap-2">
+          <span>PROCEED TO</span>
+          <span class="text-statusEmerald glow-led-emerald">➔ SLOT S-01</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hidden sm:flex items-center space-x-6 text-xs font-mono-numbers text-slate-400">
+      <div>OVERHEAD SENSORS <strong class="text-primaryText font-semibold">ACTIVE</strong></div>
+      <div>SPEED LIMIT <strong class="text-primaryText font-semibold">10 KM/H</strong></div>
+    </div>
+  </footer>
+
+  <!-- Telemetry Poller Script -->
+  <script>
+    function updateClock() {
+      const d = new Date();
+      document.getElementById('gate-time').innerText = d.toLocaleTimeString('en-IN', { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    async function pollLedStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        renderLedSign(data);
+      } catch (err) {
+        console.error("LED status poll error:", err);
+      }
+    }
+
+    function renderLedSign(data) {
+      const summary = data.summary || {};
+      const slots = data.slots || [];
+      const freeCount = summary.free_slots ?? 0;
+      const occupiedCount = summary.occupied_slots ?? 0;
+      const totalCount = summary.total_slots || 6;
+      const violCount = summary.violation_slots ?? 0;
+      const nextSlot = summary.next_recommended_slot || 'None';
+
+      // Update Counters
+      document.getElementById('available-count').innerText = freeCount;
+      document.getElementById('total-count').innerText = totalCount;
+      document.getElementById('occupied-count').innerText = occupiedCount;
+      document.getElementById('occupancy-pct-badge').innerText = `FACILITY LOAD: ${summary.occupancy_percentage || 0}%`;
+      document.getElementById('violation-count-badge').innerText = violCount;
+
+      const availElem = document.getElementById('available-count');
+      const statusBar = document.getElementById('led-status-bar');
+      const statusText = document.getElementById('led-status-text');
+      const wayfindingStrip = document.getElementById('wayfinding-strip');
+      const wayfindingText = document.getElementById('wayfinding-text');
+      const wayfindingIcon = document.getElementById('wayfinding-icon-box');
+
+      const lastAssign = data.last_gate_assignment;
+
+      if (lastAssign && lastAssign.is_active_banner) {
+        // High-Contrast Guard Assignment Wayfinding Banner (Active for 15s)
+        wayfindingStrip.className = "border-2 border-statusEmerald bg-statusEmerald/15 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-2xl animate-pulse";
+        wayfindingIcon.className = "w-12 h-12 rounded-xl bg-statusEmerald text-obsidian flex items-center justify-center text-xl shrink-0 font-bold shadow-lg";
+        wayfindingIcon.innerHTML = `<i data-lucide="arrow-right" class="w-7 h-7 text-black"></i>`;
+        wayfindingText.innerHTML = `
+          <div class="flex flex-col">
+            <span class="text-xs uppercase tracking-widest text-statusEmerald font-mono-numbers font-extrabold flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-statusEmerald animate-ping"></span>
+              ENTRY PERMITTED • GATE BARRIER OPEN (${lastAssign.seconds_remaining}s)
+            </span>
+            <div class="text-xl sm:text-3xl font-black font-mono-numbers tracking-tight text-white flex items-center gap-3 mt-1">
+              <span class="px-2 py-0.5 rounded bg-white text-black font-extrabold text-lg sm:text-2xl">${lastAssign.plate}</span>
+              <span class="text-statusEmerald glow-led-emerald">➔ PROCEED TO ${lastAssign.slot_name.toUpperCase()}</span>
+            </div>
+          </div>
+        `;
+      } else if (violCount > 0) {
+        // Line Violation Priority Alert
+        wayfindingStrip.className = "border border-statusAmber/40 bg-statusAmber/10 rounded-2xl p-4 sm:p-4.5 flex items-center justify-between shadow-2xl animate-pulse";
+        wayfindingIcon.className = "w-10 h-10 rounded-xl bg-statusAmber/20 text-statusAmber border border-statusAmber/40 flex items-center justify-center text-lg shrink-0";
+        wayfindingIcon.innerHTML = `<i data-lucide="triangle-alert" class="w-5 h-5"></i>`;
+        wayfindingText.innerHTML = `
+          <span class="text-statusAmber glow-led-amber uppercase">CAUTION: LINE VIOLATION DETECTED • PARK WITHIN MARKED BAYS</span>
+        `;
+      } else if (freeCount === 0) {
+        // FULL LOT
+        availElem.className = "text-7xl sm:text-8xl md:text-9xl lg:text-[10rem] font-black font-mono-numbers glow-led-rose leading-none transition-all tracking-tight";
+        statusBar.className = "p-3.5 rounded-xl bg-statusRose/10 border border-statusRose/30 flex items-center justify-between text-xs sm:text-sm font-semibold";
+        statusText.className = "glow-led-rose uppercase font-mono-numbers";
+        statusText.innerText = "PARKING FACILITY FULL • PLEASE WAIT FOR EXIT";
+
+        wayfindingStrip.className = "border border-statusRose/40 bg-statusRose/10 rounded-2xl p-4 sm:p-4.5 flex items-center justify-between shadow-2xl";
+        wayfindingIcon.className = "w-10 h-10 rounded-xl bg-statusRose/20 text-statusRose border border-statusRose/40 flex items-center justify-center text-lg shrink-0";
+        wayfindingIcon.innerHTML = `<i data-lucide="ban" class="w-5 h-5"></i>`;
+        wayfindingText.innerHTML = `
+          <span class="text-statusRose glow-led-rose uppercase font-bold">NO VACANT BAYS • ENTRANCE BARRIER HOLDING</span>
+        `;
+      } else {
+        // VACANCY NORMAL
+        availElem.className = "text-7xl sm:text-8xl md:text-9xl lg:text-[10rem] font-black font-mono-numbers glow-led-emerald leading-none transition-all tracking-tight";
+        statusBar.className = "p-3.5 rounded-xl bg-statusEmerald/10 border border-statusEmerald/30 flex items-center justify-between text-xs sm:text-sm font-semibold";
+        statusText.className = "glow-led-emerald uppercase font-mono-numbers";
+        statusText.innerText = "VACANCY AVAILABLE • ENTER IN LANE 01";
+
+        wayfindingStrip.className = "border border-ledBorder bg-ledSurface rounded-2xl p-4 sm:p-4.5 flex items-center justify-between shadow-2xl";
+        wayfindingIcon.className = "w-10 h-10 rounded-xl bg-statusEmerald/15 text-statusEmerald border border-statusEmerald/30 flex items-center justify-center text-lg shrink-0";
+        wayfindingIcon.innerHTML = `<i data-lucide="navigation" class="w-5 h-5"></i>`;
+        wayfindingText.innerHTML = `
+          <span>PROCEED TO</span>
+          <span class="text-statusEmerald glow-led-emerald font-extrabold">➔ ${nextSlot.toUpperCase()}</span>
+        `;
+      }
+
+      // Render Bay Matrix with 4 states (EMPTY, ASSIGNED, OCCUPIED, VIOLATION)
+      const matrix = document.getElementById('bay-matrix');
+      matrix.innerHTML = slots.map(s => {
+        let badgeBg = "bg-statusEmerald/15 text-statusEmerald border-statusEmerald/30";
+        let label = "OPEN";
+        if (s.status === 'ASSIGNED') {
+          badgeBg = "bg-blue-500/20 text-blue-400 border-blue-500/40 animate-pulse";
+          label = "RSVD";
+        } else if (s.status === 'OCCUPIED') {
+          badgeBg = "bg-statusRose/15 text-statusRose border-statusRose/30";
+          label = "BUSY";
+        } else if (s.status === 'VIOLATION') {
+          badgeBg = "bg-statusAmber/20 text-statusAmber border-statusAmber/40 animate-pulse";
+          label = "WARN";
+        }
+        return `
+          <div class="p-2 rounded-lg border bg-black/60 ${badgeBg} flex flex-col justify-center items-center">
+            <span class="font-bold text-[11px]">${s.slot_id.replace('slot', 'S-0')}</span>
+            <span class="text-[9px] font-mono-numbers tracking-widest mt-0.5">${label}</span>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    pollLedStatus();
+    setInterval(pollLedStatus, 2000);
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

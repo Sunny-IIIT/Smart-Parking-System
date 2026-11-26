@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SmartPark • Live Lot Map & UPI Pay</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- TailwindCSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090D16',
+            surface: '#111827',
+            surfaceBorder: '#1F2937',
+            surfaceHover: '#1A2234',
+            primaryText: '#F9FAFB',
+            mutedText: '#9CA3AF',
+            statusEmerald: '#10B981',
+            statusBlue: '#3B82F6',
+            statusRose: '#EF4444',
+            statusAmber: '#F59E0B',
+            laneGray: '#151D2A',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #060911;
+      color: #F9FAFB;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-numbers {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Smooth Bottom Drawer Animation */
+    .drawer-backdrop {
+      transition: opacity 0.25s ease-out;
+    }
+    .drawer-panel {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .drawer-closed {
+      transform: translateY(100%);
+    }
+    .drawer-open {
+      transform: translateY(0);
+    }
+    /* Animated target ring */
+    @keyframes focus-pulse {
+      0%, 100% { box-shadow: 0 0 0 2px #10B981, 0 0 20px rgba(16, 185, 129, 0.4); }
+      50% { box-shadow: 0 0 0 4px #10B981, 0 0 30px rgba(16, 185, 129, 0.7); }
+    }
+    .highlight-focused {
+      animation: focus-pulse 1.4s infinite;
+      border-color: #10B981 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#060911] text-primaryText antialiased">
+
+  <!-- Mobile Shell (max-w-md centered) -->
+  <div class="max-w-md w-full mx-auto min-h-screen bg-obsidian border-x border-surfaceBorder flex flex-col shadow-2xl relative pb-24">
+
+    <!-- Top Sticky Bar with Search ("Find My Car") -->
+    <header class="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-surfaceBorder p-4 space-y-3">
+      <!-- Title & Live Pill -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-7 h-7 rounded-lg bg-surface border border-surfaceBorder flex items-center justify-center text-xs font-mono font-bold text-primaryText">
+            SP
+          </div>
+          <div>
+            <h1 class="text-xs font-bold text-primaryText uppercase tracking-wider">Lot A • Live Wayfinding</h1>
+            <p class="text-[10px] text-mutedText font-mono-numbers">Overhead Sensor Bay Guidance</p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-1.5 px-2 py-0.5 rounded-full bg-statusEmerald/10 border border-statusEmerald/25 text-statusEmerald text-[10px] font-mono-numbers font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-statusEmerald animate-pulse"></span>
+          <span>LIVE</span>
+        </div>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative">
+        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-mutedText">
+          <i data-lucide="search" class="w-4 h-4"></i>
+        </div>
+        <input 
+          type="text" 
+          id="plate-search-input" 
+          placeholder="Search plate e.g. GJ05AB1234..." 
+          class="w-full bg-surface border border-surfaceBorder rounded-xl pl-9 pr-8 py-2.5 text-xs text-primaryText font-mono uppercase focus:outline-none focus:border-slate-500 transition placeholder:text-slate-600"
+          oninput="handlePlateSearch()"
+        />
+        <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-mutedText hover:text-primaryText">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Quick Parked Vehicle Suggestion Chips -->
+      <div class="flex items-center space-x-1.5 overflow-x-auto py-0.5 no-scrollbar text-[11px]">
+        <span class="text-[10px] text-mutedText shrink-0">Active:</span>
+        <div id="quick-plates-container" class="flex items-center space-x-1.5">
+          <!-- Dynamically populated chips -->
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content: Architectural Parking Lot Layout -->
+    <main class="flex-1 p-4 space-y-4">
+
+      <!-- Architectural Lot Canvas -->
+      <section class="bg-surface rounded-2xl border border-surfaceBorder p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold uppercase tracking-wider text-mutedText text-[11px] flex items-center gap-1.5">
+            <i data-lucide="compass" class="w-3.5 h-3.5"></i> Parking Bay Architecture
+          </span>
+          <span class="text-[10px] text-mutedText font-mono-numbers">Tap any bay for fee/pay</span>
+        </div>
+
+        <!-- Two Facing Rows Separated by Central Driving Lane -->
+        <div class="bg-obsidian border border-surfaceBorder rounded-xl p-3 relative overflow-hidden">
+          
+          <div class="grid grid-cols-12 gap-2 relative z-10 items-stretch">
+
+            <!-- Left Row: Slot 6, Slot 3, Slot 1 (5 cols) -->
+            <div class="col-span-5 space-y-3">
+              <div id="bay-slot6" onclick="handleBayClick('slot6')" class="bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between"></div>
+              <div id="bay-slot3" onclick="handleBayClick('slot3')" class="bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between"></div>
+              <div id="bay-slot1" onclick="handleBayClick('slot1')" class="bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between"></div>
+            </div>
+
+            <!-- Central Driving Lane (2 cols) -->
+            <div class="col-span-2 bg-laneGray/50 rounded-lg flex flex-col items-center justify-between py-4 border-x border-dashed border-slate-700/60 select-none">
+              <div class="text-[9px] font-mono-numbers uppercase text-slate-500 font-bold rotate-90 my-2">ENTRY ➔</div>
+              <div class="w-1 h-8 bg-slate-700/60 rounded-full my-1"></div>
+              <div class="text-[9px] font-mono-numbers uppercase text-slate-500 font-bold rotate-90 my-2">DRIVE</div>
+              <div class="w-1 h-8 bg-slate-700/60 rounded-full my-1"></div>
+              <div class="text-[9px] font-mono-numbers uppercase text-slate-500 font-bold rotate-90 my-2">EXIT ➔</div>
+            </div>
+
+            <!-- Right Row: Slot 5, Slot 4, Slot 2 (5 cols) -->
+            <div class="col-span-5 space-y-3">
+              <div id="bay-slot5" onclick="handleBayClick('slot5')" class="bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between"></div>
+              <div id="bay-slot4" onclick="handleBayClick('slot4')" class="bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between"></div>
+              <div id="bay-slot2" onclick="handleBayClick('slot2')" class="bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between"></div>
+            </div>
+
+          </div>
+
+          <!-- Bottom Lane Legend -->
+          <div class="mt-3 pt-2 border-t border-surfaceBorder/60 flex items-center justify-between text-[10px] text-mutedText font-mono-numbers">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-statusEmerald"></span> Open</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-statusBlue"></span> Assigned</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-statusRose"></span> Parked</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-statusAmber"></span> Hazard</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Search Highlight Banner (shown when vehicle is located) -->
+      <div id="car-found-banner" class="hidden bg-surface rounded-2xl border border-surfaceBorder p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2.5">
+            <div class="w-8 h-8 rounded-lg bg-statusEmerald/15 text-statusEmerald flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div id="found-slot-label" class="text-xs font-semibold text-primaryText">Bay S-01 Located</div>
+              <div class="text-[10px] text-mutedText font-mono-numbers">Parked in marked bay</div>
+            </div>
+          </div>
+          <div id="found-hsrp-slot"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono-numbers bg-obsidian p-2.5 rounded-xl border border-surfaceBorder">
+          <div>
+            <div class="text-[10px] text-mutedText">Duration</div>
+            <div id="found-duration" class="font-bold text-primaryText">--</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-mutedText">Current Fare</div>
+            <div id="found-fee" class="font-bold text-statusEmerald">₹0.00</div>
+          </div>
+        </div>
+
+        <button onclick="openDrawerForCurrentFound()" class="w-full py-2.5 bg-primaryText hover:bg-slate-200 text-obsidian text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2 shadow-sm min-h-[44px]">
+          <i data-lucide="qrcode" class="w-4 h-4"></i>
+          <span>Pay & Release via UPI</span>
+        </button>
+      </div>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Fixed) -->
+    <nav class="fixed bottom-0 max-w-md w-full bg-obsidian/95 backdrop-blur-md border-t border-surfaceBorder px-8 py-3 flex items-center justify-around text-xs z-30">
+      <a href="/mobile_user" class="flex flex-col items-center text-primaryText font-semibold">
+        <i data-lucide="map" class="w-4 h-4 text-statusEmerald"></i>
+        <span class="text-[10px] mt-1 font-mono-numbers">Bays</span>
+      </a>
+      <a href="/" target="_blank" class="flex flex-col items-center text-mutedText hover:text-primaryText transition">
+        <i data-lucide="video" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-1 font-mono-numbers">CCTV</span>
+      </a>
+      <a href="/led_display" target="_blank" class="flex flex-col items-center text-mutedText hover:text-primaryText transition">
+        <i data-lucide="display" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-1 font-mono-numbers">LED Board</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <!-- Smooth Slide-Up Checkout & UPI QR Bottom Drawer -->
+  <div id="drawer-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 opacity-0 pointer-events-none drawer-backdrop flex items-end justify-center">
+    <div id="drawer-panel" class="bg-surface border-t border-surfaceBorder rounded-t-3xl max-w-md w-full p-6 text-primaryText space-y-4 shadow-2xl drawer-panel drawer-closed max-h-[85vh] overflow-y-auto">
+      
+      <!-- Drawer Handle Bar -->
+      <div class="w-10 h-1 rounded-full bg-slate-700 mx-auto cursor-pointer" onclick="closeDrawer()"></div>
+
+      <div class="flex items-center justify-between pt-1">
+        <div>
+          <h3 class="text-sm font-bold text-primaryText">Contactless UPI Checkout</h3>
+          <p class="text-[11px] text-mutedText font-mono-numbers">Scan with any Indian UPI App</p>
+        </div>
+        <button onclick="closeDrawer()" class="p-1 rounded-lg hover:bg-surfaceHover text-mutedText hover:text-primaryText">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Scannable UPI QR Image Container -->
+      <div class="bg-white p-4 rounded-2xl flex items-center justify-center shadow-inner border border-slate-200">
+        <img id="drawer-qr-img" src="" alt="UPI QR Code" class="w-44 h-44 object-contain select-none" />
+      </div>
+
+      <!-- Bill Breakdown -->
+      <div class="bg-obsidian rounded-xl p-3.5 space-y-2 text-xs font-mono-numbers border border-surfaceBorder">
+        <div class="flex justify-between items-center text-mutedText">
+          <span>Vehicle License Plate</span>
+          <div id="drawer-hsrp-container"></div>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Parking Bay</span>
+          <span id="drawer-slot-name" class="text-primaryText font-semibold">--</span>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Entry Timestamp</span>
+          <span id="drawer-entry-time" class="text-primaryText">--</span>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Duration Elapsed</span>
+          <span id="drawer-duration" class="text-primaryText font-bold">--</span>
+        </div>
+        <div class="border-t border-surfaceBorder pt-2 flex justify-between text-sm font-bold">
+          <span class="text-mutedText">Total Payable</span>
+          <span id="drawer-amount" class="text-statusEmerald">₹0.00</span>
+        </div>
+      </div>
+
+      <!-- Drawer Action Button -->
+      <button onclick="executeDrawerCheckout()" class="w-full py-3 bg-primaryText hover:bg-slate-200 text-obsidian text-xs font-semibold rounded-xl transition flex items-center justify-center gap-2 shadow-sm min-h-[44px]">
+        <i data-lucide="check" class="w-4 h-4"></i>
+        <span>Confirm Payment & Release Slot</span>
+      </button>
+
+    </div>
+  </div>
+
+  <!-- Digital Tax Receipt Modal -->
+  <div id="receipt-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-surface border border-surfaceBorder rounded-2xl max-w-xs w-full p-6 text-primaryText space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="w-10 h-10 rounded-full bg-statusEmerald/15 text-statusEmerald flex items-center justify-center mx-auto">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-sm font-bold text-primaryText">Payment Successful</h3>
+        <p class="text-[10px] text-mutedText font-mono-numbers">GSTIN: 07AAACG1234F1Z8</p>
+      </div>
+
+      <div class="bg-obsidian rounded-xl p-3 space-y-2 text-xs font-mono-numbers border border-surfaceBorder">
+        <div class="flex justify-between text-mutedText">
+          <span>Txn Ref</span>
+          <span id="rcpt-txn" class="text-primaryText text-[10px] truncate max-w-[140px]">--</span>
+        </div>
+        <div class="flex justify-between items-center text-mutedText">
+          <span>Vehicle</span>
+          <div id="rcpt-hsrp"></div>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Bay</span>
+          <span id="rcpt-bay" class="text-primaryText">--</span>
+        </div>
+        <div class="flex justify-between text-mutedText">
+          <span>Duration</span>
+          <span id="rcpt-duration" class="text-primaryText">--</span>
+        </div>
+        <div class="border-t border-surfaceBorder pt-1.5 flex justify-between font-bold text-sm">
+          <span class="text-mutedText">Settled</span>
+          <span id="rcpt-amount" class="text-statusEmerald">₹0.00</span>
+        </div>
+      </div>
+
+      <button onclick="closeReceiptModal()" class="w-full py-2.5 bg-primaryText hover:bg-slate-200 text-obsidian text-xs font-semibold rounded-xl transition min-h-[44px]">
+        Done
+      </button>
+    </div>
+  </div>
+
+  <!-- Telemetry and Interaction Script -->
+  <script>
+    let localSlotsCache = [];
+    let focusedSlotId = null;
+    let selectedDrawerSlotId = null;
+
+    // Authentic Indian HSRP Badge Helper
+    function renderHSRPBadge(plate) {
+      if (!plate) return '';
+      const clean = plate.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      let formatted = clean;
+      if (clean.length === 10) {
+        formatted = `${clean.slice(0, 2)} ${clean.slice(2, 4)} ${clean.slice(4, 6)} ${clean.slice(6)}`;
+      } else if (clean.length === 9) {
+        formatted = `${clean.slice(0, 2)} ${clean.slice(2, 4)} ${clean.slice(4, 5)} ${clean.slice(5)}`;
+      }
+
+      return `
+        <div class="inline-flex items-center bg-white text-[#090D16] border-[1.5px] border-[#090D16] rounded-md shadow-sm overflow-hidden select-none tracking-wider">
+          <div class="bg-[#1D4ED8] text-white px-1 py-0.5 flex flex-col items-center justify-center text-[6px] font-black leading-none min-w-[14px]">
+            <span class="text-[4px] opacity-75">●</span>
+            <span>IND</span>
+          </div>
+          <span class="px-1.5 py-0.5 text-[10px] font-mono font-extrabold tracking-wider tabular-nums uppercase text-[#090D16]">
+            ${formatted}
+          </span>
+        </div>
+      `;
+    }
+
+    // Silent background telemetry fetch (every 2 seconds)
+    async function fetchUserTelemetry() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        localSlotsCache = data.slots || [];
+        renderArchitecturalBays(localSlotsCache);
+        renderQuickChips(localSlotsCache);
+      } catch (err) {
+        console.error("User telemetry error:", err);
+      }
+    }
+
+    function renderArchitecturalBays(slots) {
+      slots.forEach(s => {
+        const el = document.getElementById(`bay-${s.slot_id}`);
+        if (!el) return;
+
+        const isFocused = focusedSlotId === s.slot_id;
+        const focusClass = isFocused ? 'highlight-focused' : '';
+
+        if (s.status === 'EMPTY') {
+          el.className = `bay-card border border-surfaceBorder rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between ${focusClass}`;
+          el.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold font-mono-numbers text-mutedText">${s.slot_id.replace('slot', 'S-0')}</span>
+              <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-statusEmerald/10 text-statusEmerald font-mono-numbers font-semibold border border-statusEmerald/25">OPEN</span>
+            </div>
+            <div class="text-[10px] text-mutedText font-mono-numbers mt-1">Vacant Bay</div>
+            <div class="text-[9px] text-slate-500 font-mono-numbers">Tap to check</div>
+          `;
+        } else if (s.status === 'ASSIGNED') {
+          el.className = `bay-card border border-statusBlue/40 rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between ${focusClass}`;
+          el.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold font-mono-numbers text-statusBlue">${s.slot_id.replace('slot', 'S-0')}</span>
+              <span class="text-[8px] px-1.5 py-0.5 rounded-full bg-statusBlue/20 text-statusBlue font-mono-numbers font-bold border border-statusBlue/30">ASSIGNED</span>
+            </div>
+            <div class="my-1">${renderHSRPBadge(s.plate_number)}</div>
+            <div class="flex justify-between items-center text-[9px] text-mutedText font-mono-numbers">
+              <span class="text-statusBlue font-medium">En Route</span>
+              <span class="text-primaryText underline font-semibold">Pay ➔</span>
+            </div>
+          `;
+        } else if (s.status === 'OCCUPIED') {
+          el.className = `bay-card border border-statusRose/30 rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between ${focusClass}`;
+          el.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold font-mono-numbers text-primaryText">${s.slot_id.replace('slot', 'S-0')}</span>
+              <span class="text-[9px] text-statusEmerald font-mono-numbers font-bold">₹${s.current_fee?.toFixed(0) || 20}</span>
+            </div>
+            <div class="my-1">${renderHSRPBadge(s.plate_number)}</div>
+            <div class="flex justify-between items-center text-[9px] text-mutedText font-mono-numbers">
+              <span>${s.duration_formatted}</span>
+              <span class="text-primaryText underline font-semibold">Pay ➔</span>
+            </div>
+          `;
+        } else if (s.status === 'VIOLATION') {
+          el.className = `bay-card border border-statusAmber/40 rounded-xl p-2.5 bg-surface hover:bg-surfaceHover transition cursor-pointer min-h-[82px] flex flex-col justify-between animate-pulse ${focusClass}`;
+          el.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold font-mono-numbers text-statusAmber">${s.slot_id.replace('slot', 'S-0')}</span>
+              <span class="text-[8px] px-1 py-0.5 rounded bg-statusAmber/20 text-statusAmber font-bold font-mono-numbers">LINE HAZARD</span>
+            </div>
+            <div class="my-1">${renderHSRPBadge(s.plate_number || 'HAZARD')}</div>
+            <div class="text-[9px] text-statusAmber font-mono-numbers">Dividing line crossed</div>
+          `;
+        }
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderQuickChips(slots) {
+      const occupied = slots.filter(s => s.status !== 'EMPTY' && s.plate_number);
+      const container = document.getElementById('quick-plates-container');
+      if (occupied.length === 0) {
+        container.innerHTML = `<span class="text-[10px] text-slate-500 font-mono-numbers">No active plates</span>`;
+        return;
+      }
+      container.innerHTML = occupied.map(s => `
+        <button onclick="selectQuickPlate('${s.plate_number}')" class="px-2 py-0.5 rounded bg-surface hover:bg-surfaceBorder border border-surfaceBorder text-[10px] font-mono-numbers text-primaryText font-medium transition shrink-0">
+          ${s.plate_number}
+        </button>
+      `).join('');
+    }
+
+    function selectQuickPlate(plate) {
+      const input = document.getElementById('plate-search-input');
+      input.value = plate;
+      handlePlateSearch();
+    }
+
+    function handlePlateSearch() {
+      const query = document.getElementById('plate-search-input').value.trim().toUpperCase();
+      const clearBtn = document.getElementById('clear-search-btn');
+      const foundBanner = document.getElementById('car-found-banner');
+
+      if (!query) {
+        clearBtn.classList.add('hidden');
+        focusedSlotId = null;
+        foundBanner.classList.add('hidden');
+        renderArchitecturalBays(localSlotsCache);
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+
+      // Search match
+      const match = localSlotsCache.find(s => s.plate_number && s.plate_number.replace(/[^A-Z0-9]/g, '').includes(query.replace(/[^A-Z0-9]/g, '')));
+      if (match) {
+        focusedSlotId = match.slot_id;
+        renderArchitecturalBays(localSlotsCache);
+
+        // Populate search highlight card
+        foundBanner.classList.remove('hidden');
+        document.getElementById('found-slot-label').innerText = `${match.slot_name} Located`;
+        document.getElementById('found-hsrp-slot').innerHTML = renderHSRPBadge(match.plate_number);
+        document.getElementById('found-duration').innerText = match.duration_formatted;
+        document.getElementById('found-fee').innerText = `₹${(match.current_fee || 20).toFixed(2)}`;
+
+        // Smooth scroll to bay
+        const bayElem = document.getElementById(`bay-${match.slot_id}`);
+        if (bayElem) {
+          bayElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      } else {
+        focusedSlotId = null;
+        foundBanner.classList.add('hidden');
+        renderArchitecturalBays(localSlotsCache);
+      }
+    }
+
+    function clearSearch() {
+      document.getElementById('plate-search-input').value = '';
+      handlePlateSearch();
+    }
+
+    function handleBayClick(slotId) {
+      focusedSlotId = slotId;
+      renderArchitecturalBays(localSlotsCache);
+
+      const slot = localSlotsCache.find(s => s.slot_id === slotId);
+      if (slot && slot.status !== 'EMPTY') {
+        openDrawer(slot);
+      }
+    }
+
+    function openDrawerForCurrentFound() {
+      if (!focusedSlotId) return;
+      const slot = localSlotsCache.find(s => s.slot_id === focusedSlotId);
+      if (slot) openDrawer(slot);
+    }
+
+    // Bottom Drawer Controls
+    async function openDrawer(slot) {
+      selectedDrawerSlotId = slot.slot_id;
+
+      // Populate Drawer Details
+      document.getElementById('drawer-qr-img').src = `/api/qr/${slot.slot_id}?t=${Date.now()}`;
+      document.getElementById('drawer-hsrp-container').innerHTML = renderHSRPBadge(slot.plate_number);
+      document.getElementById('drawer-slot-name').innerText = slot.slot_name;
+      document.getElementById('drawer-entry-time').innerText = slot.entry_time || 'Just now';
+      document.getElementById('drawer-duration').innerText = slot.duration_formatted;
+      document.getElementById('drawer-amount').innerText = `₹${(slot.current_fee || 20).toFixed(2)}`;
+
+      const backdrop = document.getElementById('drawer-backdrop');
+      const panel = document.getElementById('drawer-panel');
+
+      backdrop.classList.remove('opacity-0', 'pointer-events-none');
+      panel.classList.remove('drawer-closed');
+      panel.classList.add('drawer-open');
+    }
+
+    function closeDrawer() {
+      const backdrop = document.getElementById('drawer-backdrop');
+      const panel = document.getElementById('drawer-panel');
+
+      panel.classList.remove('drawer-open');
+      panel.classList.add('drawer-closed');
+      backdrop.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    async function executeDrawerCheckout() {
+      if (!selectedDrawerSlotId) return;
+      try {
+        const res = await fetch('/api/checkout', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({slot_id: selectedDrawerSlotId, payment_method: 'UPI'})
+        });
+        const data = await res.json();
+        closeDrawer();
+
+        if (data.success && data.receipt) {
+          showReceipt(data.receipt);
+          focusedSlotId = null;
+          document.getElementById('car-found-banner').classList.add('hidden');
+          fetchUserTelemetry();
+        } else {
+          alert(data.message || "Payment could not be processed");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function showReceipt(rcpt) {
+      document.getElementById('rcpt-txn').innerText = rcpt.transaction_id;
+      document.getElementById('rcpt-hsrp').innerHTML = renderHSRPBadge(rcpt.plate_number);
+      document.getElementById('rcpt-bay').innerText = rcpt.slot_name;
+      document.getElementById('rcpt-duration').innerText = rcpt.duration;
+      document.getElementById('rcpt-amount').innerText = `₹${rcpt.amount_paid.toFixed(2)}`;
+
+      document.getElementById('receipt-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    // Initial load
+    fetchUserTelemetry();
+    setInterval(fetchUserTelemetry, 2000);
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

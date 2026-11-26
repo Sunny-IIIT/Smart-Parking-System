@@ -1,0 +1,36 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+build/
+dist/
+*.egg-info/
+
+# Ultralytics & Model cache
+.ultralytics/
+runs/
+*.log
+
+# SQLite Database local state
+parking_system.db
+parking_system.db-journal
+
+# Operating System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Intermediate test and debug frames
+data/uploaded_*
+data/*test*
+data/frame_*
+data/demo_frame_*
+data/alignment_*
+data/slots_*
+data/slot3_crop.jpg
+
+data/gate_demo.mp4
+
